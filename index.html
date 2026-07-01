@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Is This Real? — Scam & Manipulation Checker</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f7f7f5;
+    color: #1a1a1a;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 48px;
+  }
+  .app { width: 100%; max-width: 480px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: #666; font-size: 14px; margin: 0 0 24px; line-height: 1.5; }
+  textarea {
+    width: 100%;
+    min-height: 140px;
+    padding: 14px;
+    border: 1.5px solid #ddd;
+    border-radius: 12px;
+    font-size: 15px;
+    resize: vertical;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .15s;
+  }
+  textarea:focus { border-color: #999; }
+  .btn-primary {
+    width: 100%;
+    margin-top: 12px;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    background: #1a1a1a;
+    color: white;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity .15s;
+  }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Result card */
+  .result {
+    margin-top: 20px;
+    padding: 18px 20px;
+    border-radius: 14px;
+    display: none;
+  }
+  .result.show { display: block; }
+  .verdict { font-size: 19px; font-weight: 600; margin-bottom: 6px; }
+  .lang-badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: rgba(0,0,0,0.08);
+    margin-bottom: 10px;
+    text-transform: capitalize;
+  }
+  .score-bar-wrap { height: 7px; background: rgba(0,0,0,0.1); border-radius: 4px; overflow: hidden; margin: 10px 0; }
+  .score-bar { height: 100%; border-radius: 4px; width: 0%; transition: width 0.6s ease; }
+  .reason { font-size: 14px; opacity: .75; margin-top: 6px; }
+
+  /* Signal tags */
+  .signals { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .signal-tag {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: rgba(0,0,0,0.08);
+  }
+
+  /* Share row */
+  .share-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .share-btn {
+    flex: 1;
+    min-width: 120px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(0,0,0,0.15);
+    background: rgba(255,255,255,0.5);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background .15s;
+  }
+  .share-btn:hover { background: rgba(255,255,255,0.8); }
+  .share-btn.copied { background: rgba(0,0,0,0.1); }
+
+  /* Verdict color themes */
+  .legit { background: #e8f7ed; color: #1a4a28; }
+  .legit .score-bar { background: #2db35a; }
+  .suspicious { background: #fff6e0; color: #5a3d00; }
+  .suspicious .score-bar { background: #e0a318; }
+  .scam { background: #fce8e8; color: #6b1010; }
+  .scam .score-bar { background: #d83a32; }
+
+  .footer-note { font-size: 12px; color: #999; margin-top: 28px; text-align: center; line-height: 1.6; }
+  .try-again { font-size: 13px; color: #666; margin-top: 14px; cursor: pointer; text-align: center; text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Is This Real?</h1>
+  <p class="sub">Paste any suspicious message — WhatsApp, SMS, email. Works in English, Hindi, Hinglish, and Kannada.</p>
+
+  <textarea id="inputText" placeholder="ಇಲ್ಲಿ ಸಂದೇಶವನ್ನು ಅಂಟಿಸಿ / यहाँ मैसेज पेस्ट करें / Paste message here..."></textarea>
+  <button class="btn-primary" id="checkBtn" onclick="checkText()">Check this message</button>
+
+  <div id="result" class="result">
+    <div class="verdict" id="verdictText"></div>
+    <span class="lang-badge" id="langBadge"></span>
+    <div class="score-bar-wrap"><div class="score-bar" id="scoreBar"></div></div>
+    <div class="reason" id="reasonText"></div>
+    <div class="signals" id="signalTags"></div>
+
+    <div class="share-row">
+      <button class="share-btn" id="whatsappBtn" onclick="shareWhatsApp()">
+        💬 Share on WhatsApp
+      </button>
+      <button class="share-btn" id="copyBtn" onclick="copyResult()">
+        📋 Copy result
+      </button>
+    </div>
+
+    <p class="try-again" onclick="reset()">← Check another message</p>
+  </div>
+
+  <p class="footer-note">
+    This tool flags common patterns — not a guarantee.<br>
+    When in doubt, call the institution directly on their official number.
+  </p>
+</div>
+
+<script>
+  const API_URL = "http://127.0.0.1:8000/check";
+  let lastResult = null;
+  let lastText = "";
+
+  async function checkText() {
+    const text = document.getElementById('inputText').value.trim();
+    if (!text) return;
+    lastText = text;
+
+    const btn = document.getElementById('checkBtn');
+    btn.disabled = true;
+    btn.textContent = "Checking...";
+
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text })
+      });
+      const data = await res.json();
+      lastResult = data;
+      showResult(data);
+    } catch (err) {
+      alert("Could not reach the checker. Make sure the backend is running:\npython -m uvicorn main:app --reload");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Check this message";
+    }
+  }
+
+  function showResult(data) {
+    const result = document.getElementById('result');
+    result.classList.remove('legit', 'suspicious', 'scam', 'show');
+
+    if (data.score >= 55) result.classList.add('scam');
+    else if (data.score >= 25) result.classList.add('suspicious');
+    else result.classList.add('legit');
+
+    document.getElementById('verdictText').textContent = data.verdict;
+    document.getElementById('langBadge').textContent =
+      "Detected language: " + (data.language_detected || "english");
+    document.getElementById('reasonText').textContent =
+      data.signals.length ? "Main signal: " + data.top_reason : "No common scam patterns found.";
+
+    // signal tags
+    const tags = document.getElementById('signalTags');
+    tags.innerHTML = (data.signals || [])
+      .map(s => `<span class="signal-tag">${s.category} (${s.points}pts)</span>`)
+      .join('');
+
+    result.classList.add('show');
+    setTimeout(() => {
+      document.getElementById('scoreBar').style.width = data.score + "%";
+    }, 50);
+
+    document.getElementById('inputText').style.display = 'none';
+    document.getElementById('checkBtn').style.display = 'none';
+  }
+
+  function buildShareText(data) {
+    const emoji = data.score >= 55 ? "🚨" : data.score >= 25 ? "⚠️" : "✅";
+    return `${emoji} Is This Real? checked a message:\n\nVerdict: ${data.verdict}\nRisk score: ${data.score}/100\nMain signal: ${data.top_reason}\n\nCheck any suspicious message free at isthisreal.in`;
+  }
+
+  function shareWhatsApp() {
+    if (!lastResult) return;
+    const text = encodeURIComponent(buildShareText(lastResult));
+    window.open(`https://wa.me/?text=${text}`, '_blank');
+  }
+
+  function copyResult() {
+    if (!lastResult) return;
+    navigator.clipboard.writeText(buildShareText(lastResult)).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = "✓ Copied!";
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = "📋 Copy result";
+        btn.classList.remove('copied');
+      }, 2000);
+    });
+  }
+
+  function reset() {
+    document.getElementById('inputText').style.display = 'block';
+    document.getElementById('checkBtn').style.display = 'block';
+    document.getElementById('inputText').value = '';
+    document.getElementById('result').classList.remove('show');
+    document.getElementById('scoreBar').style.width = '0%';
+    lastResult = null;
+    lastText = "";
+  }
+
+  // allow Enter+Ctrl to submit
+  document.getElementById('inputText').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.ctrlKey) checkText();
+  });
+</script>
+</body>
+</html>
